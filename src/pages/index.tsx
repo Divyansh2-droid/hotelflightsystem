@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/router";
 import axios from "axios";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 
 interface Hotel {
   place_id: string;
@@ -7,6 +10,8 @@ interface Hotel {
   vicinity: string;
   rating?: number;
   photos?: { photo_reference: string }[];
+  availableFrom?: Date;
+  availableTo?: Date;
 }
 
 declare global {
@@ -16,12 +21,16 @@ declare global {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [hotels, setHotels] = useState<Hotel[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locationName, setLocationName] = useState("");
   const autocompleteRef = useRef<HTMLInputElement | null>(null);
   const autocompleteObj = useRef<any>(null);
+
+  const [checkIn, setCheckIn] = useState<Date | null>(null);
+  const [checkOut, setCheckOut] = useState<Date | null>(null);
 
   useEffect(() => {
     if (!window.google) {
@@ -63,7 +72,14 @@ export default function Home() {
     try {
       const res = await axios.get("/api/googlePlaces", { params: { lat, lng } });
       if (res.data.status === "OK" && res.data.results.length > 0) {
-        setHotels(res.data.results);
+        const hotelsWithDates = res.data.results.map((hotel: Hotel) => ({
+          ...hotel,
+          availableFrom: new Date(),
+          availableTo: new Date(
+            new Date().setDate(new Date().getDate() + Math.floor(Math.random() * 15) + 5)
+          ),
+        }));
+        setHotels(hotelsWithDates);
       } else if (res.data.status === "ZERO_RESULTS") {
         setHotels([]);
         setError("No hotels found in this area.");
@@ -87,17 +103,23 @@ export default function Home() {
     }
   }, []);
 
+  const filteredHotels = hotels.filter((hotel) => {
+    if (!checkIn || !checkOut) return true;
+    if (!hotel.availableFrom || !hotel.availableTo) return true;
+    return checkIn >= hotel.availableFrom && checkOut <= hotel.availableTo;
+  });
+
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-black text-white">
       {/* Hero Section */}
       <section
         className="relative h-[28rem] bg-cover bg-center flex flex-col items-center justify-center"
         style={{
           backgroundImage:
-            "url('https://wallpaperbat.com/img/9672066-amazing-night-wallpaper-dark.jpg')",
+            "url('https://4kwallpapers.com/images/wallpapers/mount-everest-2880x1800-11019.jpg')",
         }}
       >
-        <div className="absolute inset-0 bg-black/50"></div>
+        <div className="absolute inset-0 bg-black/70"></div>
         <div className="relative z-10 text-center px-4 max-w-3xl text-white">
           <h1 className="text-4xl md:text-5xl font-bold mb-4 drop-shadow-lg">
             Discover Stays Near You
@@ -107,7 +129,7 @@ export default function Home() {
           </p>
 
           {/* Search Box */}
-          <div className="flex justify-center max-w-xl mx-auto relative">
+          <div className="flex justify-center max-w-xl mx-auto relative mb-4">
             <svg
               className="absolute left-5 top-1/2 transform -translate-y-1/2 text-gray-500"
               xmlns="http://www.w3.org/2000/svg"
@@ -128,10 +150,13 @@ export default function Home() {
               type="text"
               ref={autocompleteRef}
               placeholder="Search hotels by city, landmark, or area..."
-              className="pl-12 pr-6 py-4 rounded-l-full w-full text-gray-900 text-lg placeholder-gray-500 focus:outline-none focus:ring-4 focus:ring-indigo-500 shadow-lg"
+              className="pl-12 pr-6 py-4 rounded-l-full w-full text-gray-900 text-lg placeholder-gray-500 
+                         focus:outline-none focus:ring-4 focus:ring-indigo-500 shadow-lg 
+                         bg-white border border-gray-300"
               value={locationName}
               onChange={(e) => setLocationName(e.target.value)}
             />
+
             <button
               onClick={() => {
                 if (autocompleteObj.current) {
@@ -148,30 +173,63 @@ export default function Home() {
               Search
             </button>
           </div>
+
+          {/* Date Pickers */}
+          <div className="flex justify-center gap-4 flex-wrap mb-4">
+            <div>
+              <label className="block text-sm mb-1">Check-in</label>
+              <DatePicker
+                selected={checkIn}
+                onChange={(date) => setCheckIn(date)}
+                selectsStart
+                startDate={checkIn}
+                endDate={checkOut}
+                minDate={new Date()}
+                placeholderText="Select check-in"
+                className="px-3 py-2 rounded-md bg-white border border-gray-300 text-gray-900 shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm mb-1">Check-out</label>
+              <DatePicker
+                selected={checkOut}
+                onChange={(date) => setCheckOut(date)}
+                selectsEnd
+                startDate={checkIn}
+                endDate={checkOut}
+                minDate={checkIn || new Date()}
+                placeholderText="Select check-out"
+                className="px-3 py-2 rounded-md bg-white border border-gray-300 text-gray-900 shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+
           {error && <p className="mt-4 text-red-300 font-semibold">{error}</p>}
         </div>
       </section>
 
       {/* Hotels Section */}
       <section className="container mx-auto p-6">
-        <h2 className="text-4xl font-bold mb-8 border-b pb-2 border-gray-300 text-gray-900">
+        <h2 className="text-4xl font-bold mb-8 border-b pb-2 border-gray-700">
           Hotels Near You
         </h2>
 
-        {loading && <p className="text-center text-lg text-gray-700">Loading hotels...</p>}
-        {!loading && error && <p className="text-center text-red-600 text-lg my-10">{error}</p>}
-        {!loading && !error && hotels.length === 0 && (
-          <p className="text-center text-gray-600 text-lg my-10">No hotels to display.</p>
+        {loading && <p className="text-center text-lg text-gray-300">Loading hotels...</p>}
+        {!loading && error && <p className="text-center text-red-400 text-lg my-10">{error}</p>}
+        {!loading && !error && filteredHotels.length === 0 && (
+          <p className="text-center text-gray-400 text-lg my-10">
+            No hotels available for selected dates.
+          </p>
         )}
 
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {hotels.map((hotel) => {
+          {filteredHotels.map((hotel) => {
             const price = Math.floor(50 + Math.random() * 200);
             return (
               <div
                 key={hotel.place_id}
-                className="bg-white rounded-lg shadow-lg overflow-hidden flex flex-col hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 cursor-pointer"
-                onClick={() => (window.location.href = `/hotel/${hotel.place_id}`)}
+                className="bg-gray-900 rounded-lg shadow-lg overflow-hidden flex flex-col hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 cursor-pointer"
+                onClick={() => router.push(`/hotel/${hotel.place_id}`)}
               >
                 {hotel.photos?.[0] ? (
                   <div className="relative h-48">
@@ -181,36 +239,28 @@ export default function Home() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-2 right-2 bg-indigo-600 text-white px-3 py-1 rounded-md text-sm font-semibold shadow-lg flex items-center space-x-1">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-4 w-4 text-yellow-300"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                      >
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.966a1 1 0 00.95.69h4.175c.969 0 1.371 1.24.588 1.81l-3.38 2.455a1 1 0 00-.364 1.118l1.287 3.966c.3.921-.755 1.688-1.54 1.118l-3.38-2.455a1 1 0 00-1.175 0l-3.38 2.455c-.784.57-1.838-.197-1.539-1.118l1.287-3.966a1 1 0 00-.364-1.118L2.04 9.393c-.783-.57-.38-1.81.588-1.81h4.175a1 1 0 00.95-.69l1.286-3.966z" />
-                      </svg>
-                      <span>{hotel.rating ?? "N/A"}</span>
+                      ⭐ <span>{hotel.rating ?? "N/A"}</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="w-full h-48 bg-gray-200 flex items-center justify-center text-gray-500 text-lg font-medium">
+                  <div className="w-full h-48 bg-gray-700 flex items-center justify-center text-gray-400 text-lg font-medium">
                     No Image Available
                   </div>
                 )}
 
                 <div className="flex-1 flex flex-col justify-between p-5 space-y-2">
                   <div>
-                    <h3 className="text-xl font-semibold text-gray-800 truncate">
+                    <h3 className="text-xl font-semibold text-white truncate">
                       {hotel.name}
                     </h3>
-                    <p className="text-gray-600 text-sm">{hotel.vicinity}</p>
+                    <p className="text-gray-400 text-sm">{hotel.vicinity}</p>
                   </div>
                   <div className="flex items-center justify-between mt-4">
-                    <span className="text-indigo-600 font-bold text-lg">${price}</span>
+                    <span className="text-indigo-400 font-bold text-lg">${price}</span>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        alert(`Booking feature coming soon for ${hotel.name}`);
+                        router.push(`/hotel/${hotel.place_id}`);
                       }}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm font-semibold shadow transition"
                     >

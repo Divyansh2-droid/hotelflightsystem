@@ -6,13 +6,23 @@ export default function Navbar() {
 
   return (
     <nav className="bg-indigo-600 text-white p-4 flex justify-between items-center">
+      {/* Brand Logo */}
       <Link href="/" className="text-2xl font-bold">
         StayQuest
       </Link>
-      <div>
+
+      {/* Navigation Links */}
+      <div className="flex items-center space-x-4">
+        <Link href="/" className="hover:underline">
+          Home
+        </Link>
+        <Link href="/book-flight" className="hover:underline">
+          Book Flights
+        </Link>
+
         {user ? (
           <>
-            <Link href="/dashboard" className="mr-4 hover:underline">
+            <Link href="/dashboard" className="hover:underline">
               Dashboard
             </Link>
             <button
@@ -24,7 +34,7 @@ export default function Navbar() {
           </>
         ) : (
           <>
-            <Link href="/login" className="mr-4 hover:underline">
+            <Link href="/login" className="hover:underline">
               Login
             </Link>
             <Link
